@@ -78,3 +78,52 @@
         window.open(`https://wa.me/${form.dataset.wa}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
     });
 })();
+
+// "Post on Google": Google has no API for posting reviews, so copy the visitor's review,
+// open Google's review page in a new tab (they paste & post), and save it here as well.
+(function () {
+    const copyText = text => {
+        if (!text) return;
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+        } else {
+            fallbackCopy(text);
+        }
+    };
+    const fallbackCopy = text => {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); } catch { /* user can still type it */ }
+        ta.remove();
+    };
+
+    document.querySelectorAll('[data-google-review]').forEach(btn => btn.addEventListener('click', e => {
+        const form = btn.closest('form');
+        const text = (form?.querySelector('textarea')?.value ?? btn.dataset.text ?? '').trim();
+
+        if (btn.tagName === 'A') { copyText(text); return; } // link opens Google itself
+
+        if (form) {
+            const rated = form.querySelector('input[type=radio]:checked');
+            const name = form.querySelector('input[name="Form.Name"], input[name=name]');
+            if (!rated || text.length < 5 || (name && !name.value.trim())) {
+                // Let the normal validation show what is missing.
+                if (btn.dataset.googleSubmit === 'true') form.requestSubmit ? form.requestSubmit() : form.submit();
+                else form.querySelector('button[type=submit]')?.click();
+                return;
+            }
+        }
+
+        copyText(text);
+        window.open(btn.dataset.googleReview, '_blank', 'noopener');
+
+        if (form && btn.dataset.googleSubmit === 'true') {
+            let flag = form.querySelector('input[name=toGoogle]');
+            if (!flag) { flag = document.createElement('input'); flag.type = 'hidden'; flag.name = 'toGoogle'; form.appendChild(flag); }
+            flag.value = 'true';
+            btn.disabled = true;
+            form.requestSubmit ? form.requestSubmit() : form.submit();
+        }
+    }));
+})();
